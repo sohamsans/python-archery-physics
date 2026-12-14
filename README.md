@@ -50,3 +50,8 @@ The core engine uses a **2D 3-DOF Rigid Body** formulation:
 
 ## License
 MIT License
+
+## Simulation Results
+
+![6-DOF Rigid-Body Arrow Trajectory & AoA Stability](docs/plots/archery_ballistics.png)
+
