@@ -1,7 +1,8 @@
 import numpy as np
 
 class Arrow:
-    def __init__(self, mass=0.024, length=0.75, diameter=0.0055, cg_pos=0.45, cp_pos=None, Cd0=1.2):
+    def __init__(self, mass=0.024, length=0.9214, diameter=0.0055, cg_pos=0.35, cp_pos=None, Cd0=1.2,
+                 mach_grid=None, cd_grid=None, xcp_grid=None):
         """
         Initialize Rigid Body Arrow.
         
@@ -12,12 +13,18 @@ class Arrow:
             cg_pos (float): Center of Gravity from Tip [m].
             cp_pos (float): Center of Pressure from Tip [m] (Default: 90% of length).
             Cd0 (float): Zero-lift drag coefficient.
+            mach_grid (array-like): Optional Mach grid for Cd(M) and xcp(M) interpolation.
+            cd_grid (array-like): Optional Cd(M) values.
+            xcp_grid (array-like): Optional xcp(M) values [m].
         """
         self.mass = mass
         self.length = length
         self.diameter = diameter
         self.area = np.pi * (diameter/2)**2 # Cross section
         self.Cd0 = Cd0
+        self.mach_grid = np.asarray(mach_grid, dtype=float) if mach_grid is not None else None
+        self.cd_grid = np.asarray(cd_grid, dtype=float) if cd_grid is not None else None
+        self.xcp_grid = np.asarray(xcp_grid, dtype=float) if xcp_grid is not None else None
         
         # CG and CP
         self.xcg = cg_pos

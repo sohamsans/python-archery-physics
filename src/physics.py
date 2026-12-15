@@ -3,18 +3,32 @@ import numpy as np
 # Constants
 G = 9.81
 RHO = 1.225 # Air density at sea level [kg/m^3]
+A_SOUND = 340.29 # Speed of sound at sea level [m/s]
 
 class PhysicsEngine:
     def __init__(self, arrow):
         self.arrow = arrow
-        # History updated for angular states
-        # theta (pitch angle), alpha (angle of attack)
-        self.history = {'x': [], 'h': [], 'vx': [], 'vh': [], 
-                        'theta': [], 'alpha': [], 't': []}
+        # History updated for angular states & Mach-dependent aero
+        self.history = {'x': [], 'h': [], 'vx': [], 'vh': [],
+                        'theta': [], 'alpha': [], 't': [],
+                        'mach': [], 'cd': [], 'xcp': [], 'static_margin': []}
 
     def reset(self):
-         self.history = {'x': [], 'h': [], 'vx': [], 'vh': [], 
-                        'theta': [], 'alpha': [], 't': []}
+         self.history = {'x': [], 'h': [], 'vx': [], 'vh': [],
+                        'theta': [], 'alpha': [], 't': [],
+                        'mach': [], 'cd': [], 'xcp': [], 'static_margin': []}
+
+    def _aero_coeffs(self, v):
+        mach = v / A_SOUND
+        if self.arrow.mach_grid is not None and self.arrow.cd_grid is not None:
+            cd0 = float(np.interp(mach, self.arrow.mach_grid, self.arrow.cd_grid))
+        else:
+            cd0 = self.arrow.Cd0
+        if self.arrow.mach_grid is not None and self.arrow.xcp_grid is not None:
+            xcp = float(np.interp(mach, self.arrow.mach_grid, self.arrow.xcp_grid))
+        else:
+            xcp = self.arrow.xcp
+        return mach, cd0, xcp
 
     def derivatives(self, t, state):
         """
@@ -33,22 +47,20 @@ class PhysicsEngine:
         # Flight Path Angle (gamma)
         gamma = np.arctan2(vh, vx)
         
-        # Angle of Attack (alpha) = Pitch - FlightPath
-        alpha = theta - gamma
-        # Normalize -pi to pi?
-        # Typically alpha is small, but if tumbling...
+        # Angle of Attack (alpha) = Pitch - FlightPath, wrapped to [-pi, pi]
+        alpha = (theta - gamma + np.pi) % (2.0 * np.pi) - np.pi
         
         # Dynamic Pressure
         q = 0.5 * RHO * v_sq
         S = self.arrow.area
         
-        # Aerodynamics (Linear)
-        # Drag: Cd = Cd0 + k * alpha^2 (Polar)
-        Cd = self.arrow.Cd0 + 2.0 * alpha**2 # Simple induced drag
+        # Aerodynamics (Mach-interpolated Cd0 & xcp, bounded for high-alpha tumble)
+        _, cd0, xcp = self._aero_coeffs(v)
+        Cd = cd0 + 2.0 * np.sin(alpha)**2
         Fd = q * S * Cd
         
-        # Lift: Cl = CL_alpha * alpha
-        Cl = self.arrow.CL_alpha * alpha
+        # Lift: Cl = CL_alpha * sin(alpha) * cos(alpha)
+        Cl = self.arrow.CL_alpha * np.sin(alpha) * np.cos(alpha)
         # Stall? Keep linear for now, archery usually stays low alpha unless tumbling.
         Fl = q * S * Cl
         
@@ -56,7 +68,7 @@ class PhysicsEngine:
         # Static Margin Moment (Stability)
         # M_static = -Lift * (Xcp - Xcg)
         # Lift acts at CP.
-        moment_arm = self.arrow.xcp - self.arrow.xcg
+        moment_arm = xcp - self.arrow.xcg
         M_static = -Fl * moment_arm # Restoring moment if stable (Xcp > Xcg)
         
         # Damping Moment
@@ -107,6 +119,8 @@ class PhysicsEngine:
             gamma = np.arctan2(vh, vx)
             alpha = theta - gamma
             
+            v = float(np.hypot(vx, vh))
+            mach, cd0, xcp = self._aero_coeffs(v)
             self.history['t'].append(t)
             self.history['x'].append(state[0])
             self.history['h'].append(state[1])
@@ -114,6 +128,10 @@ class PhysicsEngine:
             self.history['vh'].append(vh)
             self.history['theta'].append(np.degrees(theta))
             self.history['alpha'].append(np.degrees(alpha))
+            self.history['mach'].append(mach)
+            self.history['cd'].append(cd0 + 2.0 * alpha**2)
+            self.history['xcp'].append(xcp)
+            self.history['static_margin'].append(xcp - self.arrow.xcg)
             
             if t > 0 and state[1] < 0:
                 break
