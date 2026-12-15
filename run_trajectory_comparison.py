@@ -24,7 +24,7 @@ mach_xcp = np.array(mach_xcp)
 bare_xcp = np.interp(MACH_CD, mach_xcp, bare_xcp)
 fletched_xcp = np.interp(MACH_CD, mach_xcp, fletched_xcp)
 
-ANGLE_DEG = 35.0
+ANGLE_DEG = 45.0
 XCG = 0.15  # Dominantly forward CG (16.3% of 0.9214 m), same for all cases
 
 bare_arrow = Arrow(mass=0.024, length=0.9214, diameter=0.0055, cg_pos=XCG,
@@ -82,3 +82,24 @@ for fname, m_list, subtitle in clusters:
     fig.savefig(os.path.join(OUT_DIR, f"{fname}.png"), dpi=300)
     plt.close(fig)
     print(f"Saved: {OUT_DIR}\\{fname}.pdf & .png")
+
+    # Stability plot (Static Margin xcp(M) - xcg vs. Flight Time)
+    sname = fname.replace("fig_trajectory_", "fig_stability_")
+    fig_s, ax_s = plt.subplots(figsize=(8.2, 4.4), dpi=300)
+    for idx, m in enumerate(m_list):
+        ls = linestyles[idx % len(linestyles)]
+        hb = results[(m, "Bare")]
+        hf = results[(m, "Fletched")]
+        ax_s.plot(hb["t"], hb["static_margin"], color="#1f77b4", linestyle=ls, lw=1.8, label=f"Bare $M={m:.1f}$")
+        ax_s.plot(hf["t"], hf["static_margin"], color="#d62728", linestyle=ls, lw=1.8, label=f"Fletched $M={m:.1f}$")
+    ax_s.axhline(0.0, color="gray", linestyle="--", lw=1.2, label="Neutral ($x_{cp} = x_{cg}$)")
+    ax_s.set_title(f"Bare vs. Fletched Static Stability — {subtitle} ($\\theta_0=45^\\circ$, $x_{{cg}}={XCG}$ m)")
+    ax_s.set_xlabel("Flight Time $t$ (s)")
+    ax_s.set_ylabel("Static Margin $x_{cp}(M) - x_{cg}$ (m)")
+    ax_s.grid(True, linestyle=":", alpha=0.6)
+    ax_s.legend(ncol=2, frameon=True, facecolor="white", framealpha=0.9)
+    fig_s.tight_layout()
+    fig_s.savefig(os.path.join(OUT_DIR, f"{sname}.pdf"))
+    fig_s.savefig(os.path.join(OUT_DIR, f"{sname}.png"), dpi=300)
+    plt.close(fig_s)
+    print(f"Saved: {OUT_DIR}\\{sname}.pdf & .png")
